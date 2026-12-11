@@ -3,6 +3,10 @@ compatibility_date = "2026-05-29"
 compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "dist"
 
+# Project env vars (build + runtime) live here; secrets stay in the dashboard.
+[vars]
+PNPM_VERSION = "12.25.1" # pin the Pages build image's pnpm to the local version
+
 [dev]
 port = 8799
 upstream_protocol = "http"
