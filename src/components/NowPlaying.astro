@@ -1,0 +1,241 @@
+---
+import { Icon } from "astro-icon/components";
+---
+
+<div
+	id="np-card"
+	class="group/np relative mt-8 hidden w-max cursor-pointer items-center gap-4 outline-none"
+	tabindex="0"
+>
+	<img
+		id="np-art"
+		alt=""
+		width="64"
+		height="64"
+		class="h-16 w-16 shrink-0 rounded-xl bg-black/10 object-cover shadow-sm dark:bg-white/10"
+	/>
+	<div class="flex flex-col justify-center gap-1.5">
+		<div class="flex items-center gap-2">
+			<div id="np-status-dot" class="h-1.5 w-1.5 rounded-full bg-amber-500"></div>
+			<span
+				id="np-status"
+				class="font-mono text-[11px] font-bold tracking-widest text-amber-500 uppercase"
+				>LAST PLAYED</span
+			>
+			<Icon name="mdi:spotify" class="h-3.5 w-3.5 text-green-500" aria-label="Spotify" />
+		</div>
+		<a
+			id="np-link"
+			target="_blank"
+			rel="noopener noreferrer"
+			class="hover:text-accent max-w-[200px] truncate font-mono text-sm opacity-80 transition-colors hover:opacity-100 sm:max-w-[300px]"
+		>
+			<span id="np-track" class="truncate">Track</span> - <span id="np-artist" class="truncate"
+				>Artist</span
+			>
+		</a>
+	</div>
+
+	<div
+		class="invisible absolute top-full left-0 z-50 mt-3 flex w-[280px] translate-y-2 cursor-default flex-col rounded-xl border border-[#313338] bg-[#111214] p-4 opacity-0 shadow-2xl transition-all delay-200 duration-300 group-hover/np:visible group-hover/np:translate-y-0 group-hover/np:opacity-100 group-hover/np:delay-0 group-focus-within/np:visible group-focus-within/np:translate-y-0 group-focus-within/np:opacity-100 group-focus-within/np:delay-0 before:absolute before:-top-3 before:left-0 before:h-3 before:w-full sm:right-auto sm:left-auto sm:w-[340px] dark:bg-[#111214]"
+	>
+		<p
+			id="np-hover-title"
+			class="mb-3 text-[11px] font-bold tracking-widest text-[#B5BAC1] uppercase"
+		>
+			LAST PLAYED ON SPOTIFY
+		</p>
+
+		<div class="relative mb-3 flex items-center gap-3">
+			<img
+				id="np-hover-art"
+				alt=""
+				width="56"
+				height="56"
+				class="h-14 w-14 shrink-0 rounded-md bg-[#2b2d31] object-cover shadow-md"
+			/>
+			<div class="flex min-w-0 flex-col justify-center">
+				<span id="np-hover-track" class="truncate text-sm font-bold text-white">Track</span>
+				<span id="np-hover-artist" class="mt-0.5 truncate text-xs text-[#B5BAC1]">Artist</span>
+			</div>
+		</div>
+
+		<div class="mb-3 flex items-center rounded-lg border border-[#1e1f22] bg-[#2b2d31] p-3">
+			<p id="np-hover-time" class="text-xs text-[#DBDEE1]">Last listened...</p>
+		</div>
+
+		<div class="mt-1 border-t border-[#313338] pt-3">
+			<button
+				id="np-history-btn"
+				type="button"
+				aria-expanded="false"
+				aria-controls="np-history"
+				class="w-full text-left text-[11px] font-bold tracking-widest text-[#B5BAC1] uppercase transition-colors hover:text-white"
+			>
+				CLICK TO OPEN LISTENING HISTORY
+			</button>
+		</div>
+
+		<div
+			id="np-history"
+			class="mt-3 hidden max-h-48 flex-col space-y-1 overflow-y-auto border-t border-[#313338] pt-3 pr-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+		>
+			<div id="np-recent-list" class="flex flex-col space-y-1">
+				<span class="text-xs text-[#B5BAC1] italic">No listening history yet.</span>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div id="np-skeleton" class="mt-8 flex animate-pulse items-center gap-4">
+	<div class="h-16 w-16 shrink-0 rounded-xl bg-black/10 dark:bg-white/10"></div>
+	<div class="flex w-full flex-col justify-center gap-2">
+		<div class="flex items-center gap-2">
+			<div class="h-1.5 w-1.5 rounded-full bg-black/10 dark:bg-white/10"></div>
+			<div class="h-2 w-16 rounded bg-black/10 dark:bg-white/10"></div>
+		</div>
+		<div class="h-3 w-48 rounded bg-black/10 dark:bg-white/10"></div>
+	</div>
+</div>
+
+<script is:inline>
+	(function () {
+		var card = document.getElementById("np-card");
+		var skeleton = document.getElementById("np-skeleton");
+		var historyBtn = document.getElementById("np-history-btn");
+		var historyPanel = document.getElementById("np-history");
+		if (!card || !skeleton || !historyBtn || !historyPanel) return;
+
+		function byId(id) {
+			return document.getElementById(id);
+		}
+
+		// The API already whitelists Spotify hosts; re-check here so a bad payload can't inject a scheme.
+		function safeUrl(url) {
+			return typeof url === "string" && url.indexOf("https://") === 0 ? url : "";
+		}
+
+		function timeAgo(iso) {
+			var diffSec = Math.floor((Date.now() - Date.parse(iso)) / 1000);
+			if (!(diffSec >= 0)) return "";
+			if (diffSec < 60) return "Just now";
+			if (diffSec < 3600) return Math.floor(diffSec / 60) + "m ago";
+			if (diffSec < 86400) return Math.floor(diffSec / 3600) + "h ago";
+			return Math.floor(diffSec / 86400) + "d ago";
+		}
+
+		function setImage(img, url) {
+			if (url) img.src = url;
+			else img.removeAttribute("src");
+		}
+
+		function buildHistoryItem(track) {
+			var a = document.createElement("a");
+			var url = safeUrl(track.songUrl);
+			if (url) a.href = url;
+			a.target = "_blank";
+			a.rel = "noopener noreferrer";
+			a.className =
+				"flex items-center gap-3 hover:bg-[#2b2d31] p-2 -mx-2 rounded-lg transition-colors group/item cursor-pointer";
+
+			var img = document.createElement("img");
+			setImage(img, safeUrl(track.thumbUrl));
+			img.alt = "";
+			img.width = 32;
+			img.height = 32;
+			img.loading = "lazy";
+			img.className = "h-8 w-8 rounded shrink-0 object-cover shadow-sm bg-[#2b2d31]";
+			a.appendChild(img);
+
+			var textCol = document.createElement("div");
+			textCol.className = "flex flex-col min-w-0";
+
+			var name = document.createElement("span");
+			name.className =
+				"text-xs font-semibold text-gray-200 truncate group-hover/item:text-white transition-colors";
+			name.textContent = track.title || "Unknown";
+			textCol.appendChild(name);
+
+			var meta = document.createElement("div");
+			meta.className = "flex items-center gap-2 text-[11px] text-[#B5BAC1] mt-0.5";
+			var artist = document.createElement("span");
+			artist.className = "truncate";
+			artist.textContent = track.artist || "Unknown";
+			meta.appendChild(artist);
+			var when = document.createElement("span");
+			when.className = "shrink-0 opacity-70";
+			when.textContent = "\u2022 " + timeAgo(track.playedAt);
+			meta.appendChild(when);
+			textCol.appendChild(meta);
+
+			a.appendChild(textCol);
+			return a;
+		}
+
+		function render(data) {
+			skeleton.classList.add("hidden");
+			if (!data.title) return; // nothing played yet: keep the widget hidden
+			card.classList.remove("hidden");
+			card.classList.add("flex");
+
+			var art = safeUrl(data.albumImageUrl);
+			setImage(byId("np-art"), art);
+			setImage(byId("np-hover-art"), art);
+			byId("np-art").alt = "Album art for " + data.title;
+			byId("np-track").textContent = data.title;
+			byId("np-artist").textContent = data.artist || "Unknown";
+			byId("np-hover-track").textContent = data.title;
+			byId("np-hover-artist").textContent = data.artist || "Unknown";
+
+			var link = byId("np-link");
+			var songUrl = safeUrl(data.songUrl);
+			if (songUrl) link.href = songUrl;
+			else link.removeAttribute("href");
+
+			var current = !data.playedAt;
+			var label = data.isPlaying ? "PLAYING" : current ? "PAUSED" : "LAST PLAYED";
+			byId("np-status").textContent = label;
+			byId("np-status").className =
+				"font-mono text-[11px] font-bold tracking-widest uppercase " +
+				(data.isPlaying ? "text-green-500" : "text-amber-500");
+			byId("np-status-dot").className = data.isPlaying
+				? "h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse"
+				: "h-1.5 w-1.5 rounded-full bg-amber-500";
+			byId("np-hover-title").textContent = label + " ON SPOTIFY";
+			byId("np-hover-time").textContent = current
+				? data.isPlaying
+					? "Listening right now"
+					: "Paused on Spotify"
+				: "Last listened " + new Date(data.playedAt).toLocaleString("en-US");
+
+			var recent = Array.isArray(data.recent) ? data.recent : [];
+			if (recent.length) byId("np-recent-list").replaceChildren(...recent.map(buildHistoryItem));
+		}
+
+		async function load() {
+			try {
+				var res = await fetch("/api/spotify");
+				if (!res.ok) throw new Error("HTTP " + res.status);
+				render(await res.json());
+			} catch (e) {
+				// Hide the widget when the API is unavailable (e.g. env vars not set).
+				skeleton.classList.add("hidden");
+			}
+		}
+
+		historyBtn.addEventListener("click", function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			var open = !historyPanel.classList.toggle("hidden");
+			historyPanel.classList.toggle("flex", open);
+			historyBtn.setAttribute("aria-expanded", String(open));
+			historyBtn.textContent = open ? "HIDE LISTENING HISTORY" : "CLICK TO OPEN LISTENING HISTORY";
+		});
+
+		load();
+		// Skip polling while the tab is in the background
+		setInterval(function () {
+			if (!document.hidden) load();
+		}, 30000);
+	})();
+</script>

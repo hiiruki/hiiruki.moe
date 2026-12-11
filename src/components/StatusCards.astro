@@ -240,7 +240,7 @@ import { Icon } from "astro-icon/components";
 							? "Now Playing on Spotify"
 							: "Last Played on Spotify";
 					}
-					if (data.songUrl) {
+					if (data.songUrl?.startsWith("https://open.spotify.com/")) {
 						(card as HTMLAnchorElement).href = data.songUrl;
 					} else {
 						card.removeAttribute("href");
