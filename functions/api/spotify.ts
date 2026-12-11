@@ -1,16 +1,11 @@
 // GET /api/spotify: the site owner's current and recently played Spotify tracks.
 // Cloudflare Pages secrets: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN
 // (refresh token scopes: user-read-currently-playing user-read-recently-played).
-// Optional KV binding SPOTIFY_KV shares the access token across isolates.
 
 interface Env {
 	SPOTIFY_CLIENT_ID?: string;
 	SPOTIFY_CLIENT_SECRET?: string;
 	SPOTIFY_REFRESH_TOKEN?: string;
-	SPOTIFY_KV?: {
-		get(key: string): Promise<string | null>;
-		put(key: string, value: string): Promise<void>;
-	};
 }
 
 interface PagesContext {
@@ -82,19 +77,8 @@ function toTrack(item: SpotifyTrack | null | undefined, playedAt: string | null)
 }
 
 async function getAccessToken(env: Env, forceRefresh: boolean) {
-	const kv = env.SPOTIFY_KV;
-	if (!forceRefresh) {
-		if (memoryToken.value && Date.now() < memoryToken.expiresAt) return memoryToken.value;
-		if (kv) {
-			const [value, expiresAt] = await Promise.all([
-				kv.get("accessToken"),
-				kv.get("expirationTime"),
-			]);
-			if (value && Date.now() < Number(expiresAt)) {
-				memoryToken = { value, expiresAt: Number(expiresAt) };
-				return value;
-			}
-		}
+	if (!forceRefresh && memoryToken.value && Date.now() < memoryToken.expiresAt) {
+		return memoryToken.value;
 	}
 
 	const res = await fetch("https://accounts.spotify.com/api/token", {
@@ -118,12 +102,6 @@ async function getAccessToken(env: Env, forceRefresh: boolean) {
 		value: data.access_token,
 		expiresAt: Date.now() + (Number(data.expires_in ?? 3600) - 60) * 1000,
 	};
-	if (kv) {
-		await Promise.all([
-			kv.put("accessToken", memoryToken.value),
-			kv.put("expirationTime", String(memoryToken.expiresAt)),
-		]);
-	}
 	return memoryToken.value;
 }
 
