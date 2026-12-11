@@ -106,6 +106,10 @@ const experiences = [
 						<img
 							src={resolveImage(exp.logo)}
 							alt={`${exp.company} logo`}
+							width="48"
+							height="48"
+							loading="lazy"
+							decoding="async"
 							class="w-12 h-12 object-contain rounded-md shadow-sm border border-gray-200 dark:border-gray-800"
 						/>
 					</div>
@@ -192,6 +196,8 @@ const experiences = [
 									<img
 										src={resolveImage(img)}
 										alt="Experience showcase"
+										loading="lazy"
+										decoding="async"
 										class="h-20 sm:h-24 w-auto rounded border border-gray-200 dark:border-gray-700 object-cover cursor-pointer hover:opacity-90 transition-opacity bg-white/5"
 									/>
 								))}

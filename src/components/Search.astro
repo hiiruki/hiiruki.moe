@@ -68,6 +68,9 @@ import "@/styles/blocks/search.css";
 
 			if (this.openBtn) {
 				this.openBtn.addEventListener("click", this.openModal.bind(this));
+				// Warm up Pagefind when the user is likely about to search
+				this.openBtn.addEventListener("pointerenter", () => this.loadSearch(), { once: true });
+				this.openBtn.addEventListener("focus", () => this.loadSearch(), { once: true });
 				this.openBtn.disabled = false;
 			}
 
@@ -80,12 +83,13 @@ import "@/styles/blocks/search.css";
 					window.removeEventListener("click", this.onWindowClickBound);
 				});
 			}
+		}
 
-			var searchRoot = this.querySelector("#cactus__search");
-			if (!searchRoot) return;
-
-			var onIdle = window.requestIdleCallback || function(cb) { return setTimeout(cb, 1); };
-			onIdle(async () => {
+		// Pagefind (~120 KB JS + index) loads on first intent instead of on every page view
+		loadSearch() {
+			if (this.searchReady) return this.searchReady;
+			this.searchReady = (async () => {
+				if (!this.querySelector("#cactus__search")) return;
 				try {
 					var base = document.querySelector('base')?.getAttribute('href') || import.meta.env?.BASE_URL || "/";
 					var cleanBase = base.replace(/\/$/, "");
@@ -100,7 +104,8 @@ import "@/styles/blocks/search.css";
 				} catch (error) {
 					// Search stays unavailable if Pagefind assets are absent.
 				}
-			});
+			})();
+			return this.searchReady;
 		}
 
 		connectedCallback() {
@@ -117,6 +122,9 @@ import "@/styles/blocks/search.css";
 			if (!this.dialog) return;
 			this.dialog.showModal();
 			this.querySelector("input")?.focus();
+			this.loadSearch().then(() => {
+				if (this.dialog?.open) this.querySelector("input")?.focus();
+			});
 			if (event) event.stopPropagation();
 			window.addEventListener("click", this.onWindowClickBound, { signal: this.controller.signal });
 		}

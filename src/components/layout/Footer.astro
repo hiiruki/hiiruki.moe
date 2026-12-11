@@ -1,80 +1,24 @@
 ---
-import { execSync } from "node:child_process";
+import { gitCommitInfo } from "@/utils/git-commit-info";
 
-// Default values in case git commands fail
-let commitHash = "unknown";
-let commitTimestamp = "";
-let commitMessage = "No latest commit found.";
-let commitAuthor = "Unknown";
-let commitBranch = "main";
-let commitDateDetailed = "";
-let commitTimeAgo = "";
-let commitUnixTimestamp = "0";
-let totalFilesChanged = 0;
-let totalInsertions = 0;
-let totalDeletions = 0;
-let totalLines = 0;
-let changedFiles: { path: string; insertions: number; deletions: number }[] = [];
-
-try {
-	commitHash = execSync("git rev-parse --short HEAD").toString().trim();
-	commitTimestamp = execSync("git show -s --format=%cd --date=format:'%Y-%m-%d %H:%M' HEAD")
-		.toString()
-		.trim();
-
-	commitMessage = execSync("git log -1 --pretty=%B").toString().trim();
-	commitAuthor = execSync("git log -1 --pretty=%an").toString().trim();
-	commitBranch =
-		import.meta.env.CF_PAGES_BRANCH ||
-		execSync("git rev-parse --abbrev-ref HEAD").toString().trim();
-
-	// e.g. "Mar 7, 2026, 01:51 PM GMT+7"
-	commitDateDetailed = execSync(
-		"git log -1 --pretty='%cd' --date=format:'%b %e, %Y, %I:%M %p GMT+7'",
-	)
-		.toString()
-		.trim();
-
-	// e.g. "1 week ago"
-	commitTimeAgo = execSync("git log -1 --pretty=%ar").toString().trim();
-	commitUnixTimestamp = execSync("git log -1 --pretty=%ct").toString().trim();
-
-	// Ensure we have at least 2 commits locally for accurate stats in shallow clones (like Cloudflare Pages)
-	try {
-		const isShallow = execSync("git rev-parse --is-shallow-repository").toString().trim() === "true";
-		if (isShallow) {
-			execSync("git fetch --depth=2", { stdio: "ignore" });
-		}
-	} catch (err) {
-		// Ignore if fetching fails
-	}
-	
-	// Get numstat without the commit message headers to calculate changed files and lines
-	const numstatRaw = execSync('git show --numstat --format="" HEAD').toString().trim();
-	if (numstatRaw) {
-		const lines = numstatRaw.split("\n");
-		lines.forEach((line) => {
-			const parts = line.split("\t");
-			if (parts.length >= 3) {
-				const ins = parseInt(parts[0] as string, 10) || 0;
-				const del = parseInt(parts[1] as string, 10) || 0;
-				const file = parts[2] as string;
-
-				totalInsertions += ins;
-				totalDeletions += del;
-				totalFilesChanged += 1;
-				totalLines += ins + del;
-
-				changedFiles.push({ path: file, insertions: ins, deletions: del });
-			}
-		});
-	}
-} catch (e) {
-	// Fallback to defaults if child_process fails
-}
+const {
+	commitHash,
+	commitTimestamp,
+	commitMessage,
+	commitAuthor,
+	commitBranch,
+	commitDateDetailed,
+	commitTimeAgo,
+	commitUnixTimestamp,
+	totalFilesChanged,
+	totalInsertions,
+	totalDeletions,
+	totalLines,
+	changedFiles,
+} = gitCommitInfo;
 ---
 
-<footer class="mt-auto w-full">
+<footer class="mt-auto w-full" id="site-footer">
 	<div
 		class="mt-16 mb-4 w-full rounded-xl border border-transparent bg-gray-50/50 p-8 font-mono text-xs sm:rounded-2xl sm:p-12 sm:text-sm dark:border-transparent dark:bg-[#111111]/50"
 	>
@@ -190,10 +134,10 @@ try {
 
 		<!-- Bottom section: Commit & Time -->
 		<div
-			class="mt-8 grid grid-cols-1 gap-x-6 gap-y-8 border-t border-gray-300 pt-8 text-xs text-gray-500 sm:grid-cols-2 md:grid-cols-3 dark:border-gray-800"
+			class="mt-8 grid grid-cols-1 gap-x-6 gap-y-8 border-t border-gray-300 pt-8 text-xs text-gray-500 sm:grid-cols-2 md:grid-cols-3 dark:border-gray-800 dark:text-gray-400"
 		>
 			<div class="group/uptime relative flex flex-col cursor-pointer outline-none" tabindex="0">
-				<span class="mb-1 tracking-wider text-gray-400 uppercase dark:text-gray-600">UPTIME</span>
+				<span class="mb-1 tracking-wider text-gray-500 uppercase dark:text-gray-400">UPTIME</span>
 				<div class="relative w-max">
 					<div class="mt-1 flex cursor-pointer flex-col space-y-1" id="uptime-info">
 						<span class="text-gray-800 dark:text-gray-300">Loading...</span>
@@ -201,11 +145,11 @@ try {
 
 					<!-- Hover Card -->
 					<div
-						class="absolute bottom-full left-0 z-50 mb-3 flex w-[280px] sm:w-[250px] flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-2xl sm:right-auto sm:left-auto dark:border-gray-800 dark:bg-[#1a1a1a] opacity-0 invisible translate-y-2 transition-all duration-300 delay-200 group-hover/uptime:visible group-hover/uptime:opacity-100 group-hover/uptime:translate-y-0 group-hover/uptime:delay-0 before:absolute before:-bottom-3 before:left-0 before:h-3 before:w-full"
+						class="absolute bottom-full left-0 z-50 mb-3 flex w-[280px] sm:w-[250px] flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-2xl sm:right-auto sm:left-auto dark:border-gray-800 dark:bg-[#1a1a1a] opacity-0 invisible translate-y-2 transition-all duration-300 delay-200 group-hover/uptime:visible group-hover/uptime:opacity-100 group-hover/uptime:translate-y-0 group-hover/uptime:delay-0 group-focus-within/uptime:visible group-focus-within/uptime:opacity-100 group-focus-within/uptime:translate-y-0 group-focus-within/uptime:delay-0 before:absolute before:-bottom-3 before:left-0 before:h-3 before:w-full"
 					>
 						<div class="flex cursor-default flex-col space-y-4 text-xs">
 							<div>
-								<h4 class="font-bold tracking-widest text-gray-400 uppercase dark:text-gray-500">
+								<h4 class="font-bold tracking-widest text-gray-500 uppercase dark:text-gray-400">
 									SYSTEM STATUS
 								</h4>
 								<p class="mt-1 text-gray-600 dark:text-gray-400">
@@ -217,7 +161,7 @@ try {
 								class="flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-[#1f1f1f]"
 								id="uptime-resources-list"
 							>
-								<span class="text-gray-500 italic">Loading details...</span>
+								<span class="text-gray-500 dark:text-gray-400 italic">Loading details...</span>
 							</div>
 
 							<div class="mt-1 border-t border-gray-200 pt-3 dark:border-gray-800">
@@ -234,7 +178,7 @@ try {
 			</div>
 
 			<div class="group/network relative flex flex-col cursor-pointer outline-none" tabindex="0">
-				<span class="mb-1 tracking-wider text-gray-400 uppercase dark:text-gray-600"
+				<span class="mb-1 tracking-wider text-gray-500 uppercase dark:text-gray-400"
 					>DATA CENTER</span
 				>
 				<div class="relative w-max" id="network-info">
@@ -245,7 +189,7 @@ try {
 			</div>
 
 			<div class="group/version relative flex flex-col cursor-pointer outline-none" tabindex="0">
-				<span class="mb-1 tracking-wider text-gray-400 uppercase dark:text-gray-600">VERSION</span>
+				<span class="mb-1 tracking-wider text-gray-500 uppercase dark:text-gray-400">VERSION</span>
 				<div class="relative w-max">
 					<span class="text-gray-800 dark:text-gray-300">
 						<a
@@ -255,16 +199,16 @@ try {
 							class="transition-colors hover:text-accent"
 							>{commitHash}</a
 						>
-						{commitTimestamp && <span class="ml-1 text-gray-500">({commitTimestamp})</span>}
+						{commitTimestamp && <span class="ml-1 text-gray-500 dark:text-gray-400">({commitTimestamp})</span>}
 					</span>
 
 					<!-- Hover Card -->
 					<div
-						class="absolute left-0 bottom-full z-50 mb-3 flex w-[280px] flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-2xl sm:right-auto sm:left-0 sm:w-[400px] md:right-0 md:left-auto dark:border-gray-800 dark:bg-[#1a1a1a] opacity-0 invisible translate-y-2 transition-all duration-300 delay-200 group-hover/version:visible group-hover/version:opacity-100 group-hover/version:translate-y-0 group-hover/version:delay-0 before:absolute before:-bottom-3 before:left-0 md:before:right-0 before:h-3 before:w-full"
+						class="absolute left-0 bottom-full z-50 mb-3 flex w-[280px] flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-2xl sm:right-auto sm:left-0 sm:w-[400px] md:right-0 md:left-auto dark:border-gray-800 dark:bg-[#1a1a1a] opacity-0 invisible translate-y-2 transition-all duration-300 delay-200 group-hover/version:visible group-hover/version:opacity-100 group-hover/version:translate-y-0 group-hover/version:delay-0 group-focus-within/version:visible group-focus-within/version:opacity-100 group-focus-within/version:translate-y-0 group-focus-within/version:delay-0 before:absolute before:-bottom-3 before:left-0 md:before:right-0 before:h-3 before:w-full"
 					>
 						<div class="flex cursor-default flex-col space-y-4 text-xs">
 							<div>
-								<h4 class="font-bold tracking-widest text-gray-400 uppercase dark:text-gray-500">
+								<h4 class="font-bold tracking-widest text-gray-500 uppercase dark:text-gray-400">
 									LATEST COMMIT
 								</h4>
 								<p class="mt-1 text-gray-600 dark:text-gray-400">
@@ -298,7 +242,7 @@ try {
 									>
 								</div>
 								<div class="flex flex-col gap-1">
-									<span class="text-[10px] font-bold tracking-widest text-gray-400 uppercase"
+									<span class="text-[11px] font-bold tracking-widest text-gray-400 uppercase"
 										>COMMIT MESSAGE</span
 									>
 									<p
@@ -311,13 +255,13 @@ try {
 
 							<div class="grid grid-cols-2 gap-4">
 								<div class="flex flex-col gap-1">
-									<span class="text-gray-500">Author</span>
+									<span class="text-gray-500 dark:text-gray-400">Author</span>
 									<span class="truncate font-medium text-gray-800 dark:text-gray-200"
 										>{commitAuthor}</span
 									>
 								</div>
 								<div class="flex flex-col gap-1">
-									<span class="text-gray-500">Branch</span>
+									<span class="text-gray-500 dark:text-gray-400">Branch</span>
 									<span class="truncate font-medium text-gray-800 dark:text-gray-200"
 										>{commitBranch}</span
 									>
@@ -325,13 +269,13 @@ try {
 							</div>
 
 							<div class="flex flex-col gap-1">
-								<span class="mb-1 border-b border-gray-200 pb-1 text-gray-500 dark:border-gray-800"
+								<span class="mb-1 border-b border-gray-200 pb-1 text-gray-500 dark:text-gray-400 dark:border-gray-800"
 									>Committed</span
 								>
 								<span class="font-medium text-gray-800 dark:text-gray-200"
 									>{commitDateDetailed}</span
 								>
-								<span class="commit-time-ago text-gray-500" data-timestamp={commitUnixTimestamp}
+								<span class="commit-time-ago text-gray-500 dark:text-gray-400" data-timestamp={commitUnixTimestamp}
 									>{commitTimeAgo}</span
 								>
 							</div>
@@ -340,7 +284,7 @@ try {
 								class="flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-[#1f1f1f]"
 							>
 								<span
-									class="mt-1 font-bold tracking-widest text-gray-400 uppercase dark:text-gray-500"
+									class="mt-1 font-bold tracking-widest text-gray-500 uppercase dark:text-gray-400"
 									>CHANGES</span
 								>
 								<div
@@ -354,11 +298,11 @@ try {
 									<span class="flex items-center gap-1 text-red-600 dark:text-red-500"
 										><span class="h-2 w-2 rounded-full bg-red-500"></span>-{totalDeletions}</span
 									>
-									<span class="text-gray-500">{totalLines} lines</span>
+									<span class="text-gray-500 dark:text-gray-400">{totalLines} lines</span>
 								</div>
 
 								<span
-									class="mt-2 font-bold tracking-widest text-gray-400 uppercase dark:text-gray-500"
+									class="mt-2 font-bold tracking-widest text-gray-500 uppercase dark:text-gray-400"
 									>FILES CHANGED ({totalFilesChanged})</span
 								>
 								<div class="flex max-h-32 flex-col gap-1.5 overflow-y-auto pr-1">
@@ -381,7 +325,7 @@ try {
 										))
 									}
 									{changedFiles.length > 15 && (
-										<div class="pt-1 pb-1 text-center text-[10px] italic text-gray-400 dark:text-gray-500 relative before:content-[''] before:block before:w-12 before:h-px before:bg-gray-200 before:dark:bg-gray-700 before:mx-auto before:mb-2 flex flex-col items-center">
+										<div class="pt-1 pb-1 text-center text-[11px] italic text-gray-500 dark:text-gray-400 relative before:content-[''] before:block before:w-12 before:h-px before:bg-gray-200 before:dark:bg-gray-700 before:mx-auto before:mb-2 flex flex-col items-center">
 											...and {changedFiles.length - 15} more files hidden
 										</div>
 									)}
@@ -412,10 +356,10 @@ try {
 
 							<div class="mt-1 border-t border-gray-200 pt-3 dark:border-gray-800">
 								<span
-									class="mb-1 block text-[10px] font-bold tracking-widest text-gray-400 uppercase dark:text-gray-500"
+									class="mb-1 block text-[11px] font-bold tracking-widest text-gray-500 uppercase dark:text-gray-400"
 									>REPOSITORY INFORMATION</span
 								>
-								<span class="block truncate text-[10px] text-gray-500">
+								<span class="block truncate text-[11px] text-gray-500 dark:text-gray-400">
 									<a
 										href={`https://github.com/hiiruki/hiiruki.moe/commit/${commitHash}`}
 										target="_blank"
@@ -436,7 +380,7 @@ try {
 			</div>
 
 			<div class="flex flex-col">
-				<span class="mb-1 tracking-wider text-gray-400 uppercase dark:text-gray-600"
+				<span class="mb-1 tracking-wider text-gray-500 uppercase dark:text-gray-400"
 					>CARBON FOOTPRINTS</span
 				>
 				<a
@@ -448,7 +392,7 @@ try {
 			</div>
 
 			<div class="flex flex-col">
-				<span class="mb-1 tracking-wider text-gray-400 uppercase dark:text-gray-600"
+				<span class="mb-1 tracking-wider text-gray-500 uppercase dark:text-gray-400"
 					>LOCAL TIME</span
 				>
 				<a
@@ -461,7 +405,7 @@ try {
 			</div>
 
 			<div class="flex flex-col">
-				<span class="mb-1 tracking-wider text-gray-400 uppercase dark:text-gray-600"
+				<span class="mb-1 tracking-wider text-gray-500 uppercase dark:text-gray-400"
 					>LOAD TIME</span
 				>
 				<span
@@ -497,6 +441,11 @@ try {
 </footer>
 
 <script is:inline>
+	// Escape remote/API values before interpolating them into innerHTML
+	function esc(value) {
+		return String(value ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+	}
+
 	// 1. Update Time
 	function updateTime() {
 		const timeEl = document.getElementById("local-time");
@@ -536,7 +485,7 @@ try {
 	async function fetchNetworkInfo() {
 		const networkEl = document.getElementById("network-info");
 		if (networkEl) {
-			networkEl.innerHTML = '<span class="text-gray-500 italic">Connecting...</span>';
+			networkEl.innerHTML = '<span class="text-gray-500 dark:text-gray-400 italic">Connecting...</span>';
 		}
 
 		try {
@@ -544,38 +493,40 @@ try {
 			if (!res.ok) throw new Error("Network response was not ok");
 
 			const data = await res.json();
-			const { ip, colo, dcInfo } = data;
+			const ip = esc(data.ip);
+			const colo = esc(data.colo);
+			const dcInfo = data.dcInfo;
 
 			if (networkEl && dcInfo) {
-				const displayCountry = dcInfo.country || dcInfo.name;
-				const displayLocation = dcInfo.city && dcInfo.city !== displayCountry 
-					? `${dcInfo.city}, ${displayCountry}` 
+				const displayCountry = esc(dcInfo.country || dcInfo.name);
+				const displayLocation = dcInfo.city && dcInfo.city !== (dcInfo.country || dcInfo.name)
+					? `${esc(dcInfo.city)}, ${displayCountry}`
 					: displayCountry;
 
 				networkEl.innerHTML = `
 					<div class="cursor-pointer text-gray-800 dark:text-gray-300 hover:text-accent transition-colors pb-1">
-						${colo}, ${dcInfo.cca2} (${displayCountry})
+						${colo}, ${esc(dcInfo.cca2)} (${displayCountry})
 					</div>
-					<div class="absolute bottom-full mb-3 left-0 sm:left-0 sm:right-auto flex flex-col w-[280px] sm:w-64 bg-white dark:bg-[#1a1a1a] shadow-xl rounded-xl border border-gray-200 dark:border-gray-800 p-5 z-50 opacity-0 invisible translate-y-2 transition-all duration-300 delay-200 group-hover/network:visible group-hover/network:opacity-100 group-hover/network:translate-y-0 group-hover/network:delay-0 before:absolute before:-bottom-3 before:left-0 before:h-3 before:w-full">
+					<div class="absolute bottom-full mb-3 left-0 sm:left-0 sm:right-auto flex flex-col w-[280px] sm:w-64 bg-white dark:bg-[#1a1a1a] shadow-xl rounded-xl border border-gray-200 dark:border-gray-800 p-5 z-50 opacity-0 invisible translate-y-2 transition-all duration-300 delay-200 group-hover/network:visible group-hover/network:opacity-100 group-hover/network:translate-y-0 group-hover/network:delay-0 group-focus-within/network:visible group-focus-within/network:opacity-100 group-focus-within/network:translate-y-0 group-focus-within/network:delay-0 before:absolute before:-bottom-3 before:left-0 before:h-3 before:w-full">
 						<div class="flex flex-col space-y-3 text-xs cursor-default">
 							<div class="flex justify-between items-start gap-2 border-b border-gray-100 dark:border-gray-800 pb-2">
-								<span class="text-gray-500 whitespace-nowrap">Data Center</span> 
+								<span class="text-gray-500 dark:text-gray-400 whitespace-nowrap">Data Center</span> 
 								<span class="text-gray-800 dark:text-gray-300 font-bold text-right">${colo}</span>
 							</div>
 							<div class="flex justify-between items-start gap-2">
-								<span class="text-gray-500 whitespace-nowrap">Location</span> 
+								<span class="text-gray-500 dark:text-gray-400 whitespace-nowrap">Location</span> 
 								<span class="text-gray-800 dark:text-gray-300 text-right">${displayLocation}</span>
 							</div>
 							<div class="flex justify-between items-start gap-2">
-								<span class="text-gray-500 whitespace-nowrap">Region</span> 
-								<span class="text-gray-800 dark:text-gray-300 text-right">${dcInfo.region}</span>
+								<span class="text-gray-500 dark:text-gray-400 whitespace-nowrap">Region</span> 
+								<span class="text-gray-800 dark:text-gray-300 text-right">${esc(dcInfo.region)}</span>
 							</div>
 							<div class="flex justify-between items-start gap-2">
-								<span class="text-gray-500 whitespace-nowrap">Coordinates</span> 
-								<span class="text-gray-800 dark:text-gray-300 text-right">${dcInfo.lat}, ${dcInfo.lon}</span>
+								<span class="text-gray-500 dark:text-gray-400 whitespace-nowrap">Coordinates</span> 
+								<span class="text-gray-800 dark:text-gray-300 text-right">${esc(dcInfo.lat)}, ${esc(dcInfo.lon)}</span>
 							</div>
 							<div class="flex justify-between items-start gap-2 border-t border-gray-100 dark:border-gray-800 pt-2 mt-1">
-								<span class="text-gray-500 whitespace-nowrap">Your IP Address</span> 
+								<span class="text-gray-500 dark:text-gray-400 whitespace-nowrap">Your IP Address</span> 
 								<span class="text-gray-800 dark:text-gray-300 text-right">${ip}</span>
 							</div>
 						</div>
@@ -591,13 +542,11 @@ try {
 			}
 		}
 	}
-	fetchNetworkInfo();
-
-	// 3. Fetch Uptime immediately on page load
+	// 3. Fetch Uptime
 	async function fetchUptime() {
 		const uptimeEl = document.getElementById("uptime-info");
 		if (uptimeEl) {
-			uptimeEl.innerHTML = '<span class="text-gray-500 italic">Checking status...</span>';
+			uptimeEl.innerHTML = '<span class="text-gray-500 dark:text-gray-400 italic">Checking status...</span>';
 		}
 
 		try {
@@ -645,8 +594,8 @@ try {
 				const resources = json.included
 					.filter((item) => item.type === "status_page_resource" && item.attributes)
 					.map((item) => ({
-						name: item.attributes.public_name,
-						availability: (item.attributes.availability * 100).toFixed(2),
+						name: esc(item.attributes.public_name),
+						availability: (Number(item.attributes.availability) * 100).toFixed(2),
 						status: item.attributes.status,
 					}));
 
@@ -675,7 +624,7 @@ try {
 						})
 						.join("");
 				} else {
-					resourcesList.innerHTML = '<span class="text-gray-500 italic">No resources found.</span>';
+					resourcesList.innerHTML = '<span class="text-gray-500 dark:text-gray-400 italic">No resources found.</span>';
 				}
 			}
 		} catch (e) {
@@ -685,7 +634,23 @@ try {
 			}
 		}
 	}
-	fetchUptime();
+	// Defer both API calls until the footer is about to scroll into view
+	const footerEl = document.getElementById("site-footer");
+	if (footerEl && "IntersectionObserver" in window) {
+		const footerObserver = new IntersectionObserver(
+			(entries) => {
+				if (!entries.some((entry) => entry.isIntersecting)) return;
+				footerObserver.disconnect();
+				fetchNetworkInfo();
+				fetchUptime();
+			},
+			{ rootMargin: "400px" },
+		);
+		footerObserver.observe(footerEl);
+	} else {
+		fetchNetworkInfo();
+		fetchUptime();
+	}
 
 	// 4. Update Commit Time Ago dynamically
 	function updateCommitTimeAgo() {

@@ -21,7 +21,7 @@ const enabled = !!(username && apiKey);
 			<div id="lastfm-status-dot" class="h-1.5 w-1.5 rounded-full bg-amber-500"></div>
 			<span
 				id="lastfm-status"
-				class="font-mono text-[10px] font-bold tracking-widest text-amber-500 uppercase"
+				class="font-mono text-[11px] font-bold tracking-widest text-amber-500 uppercase"
 				>PAUSED</span
 			>
 		</div>
@@ -40,19 +40,20 @@ const enabled = !!(username && apiKey);
 	</div>
 
 	<div
-		class="invisible absolute top-full left-0 z-50 mt-3 flex w-[280px] translate-y-2 cursor-default flex-col rounded-xl border border-[#313338] bg-[#111214] p-4 opacity-0 shadow-2xl transition-all delay-200 duration-300 group-hover/lastfm:visible group-hover/lastfm:translate-y-0 group-hover/lastfm:opacity-100 group-hover/lastfm:delay-0 before:absolute before:-top-3 before:left-0 before:h-3 before:w-full sm:right-auto sm:left-auto sm:w-[340px] dark:bg-[#111214]"
+		class="invisible absolute top-full left-0 z-50 mt-3 flex w-[280px] translate-y-2 cursor-default flex-col rounded-xl border border-[#313338] bg-[#111214] p-4 opacity-0 shadow-2xl transition-all delay-200 duration-300 group-hover/lastfm:visible group-hover/lastfm:translate-y-0 group-hover/lastfm:opacity-100 group-hover/lastfm:delay-0 group-focus-within/lastfm:visible group-focus-within/lastfm:translate-y-0 group-focus-within/lastfm:opacity-100 group-focus-within/lastfm:delay-0 before:absolute before:-top-3 before:left-0 before:h-3 before:w-full sm:right-auto sm:left-auto sm:w-[340px] dark:bg-[#111214]"
 	>
-		<h4
+		<p
 			id="hover-status-title"
-			class="mb-3 text-[10px] font-bold tracking-widest text-[#B5BAC1] uppercase"
+			class="mb-3 text-[11px] font-bold tracking-widest text-[#B5BAC1] uppercase"
 		>
 			NOT PLAYING
-		</h4>
+		</p>
 
 		<div class="relative mb-3 flex items-center gap-3">
 			<img
 				id="hover-art"
 				src=""
+				alt=""
 				class="h-14 w-14 shrink-0 rounded-md bg-[#2b2d31] object-cover shadow-md"
 			/>
 			<div class="flex min-w-0 flex-col justify-center">
@@ -68,7 +69,7 @@ const enabled = !!(username && apiKey);
 		<div class="mt-1 border-t border-[#313338] pt-3">
 			<button
 				id="open-history-btn"
-				class="w-full text-left text-[10px] font-bold tracking-widest text-[#B5BAC1] uppercase transition-colors hover:text-white focus:outline-none"
+				class="w-full text-left text-[11px] font-bold tracking-widest text-[#B5BAC1] uppercase transition-colors hover:text-white"
 			>
 				CLICK TO OPEN LISTENING HISTORY
 			</button>
@@ -112,9 +113,14 @@ const enabled = !!(username && apiKey);
 		return (match && match["#text"]) || (track.image[track.image.length - 1] && track.image[track.image.length - 1]["#text"]) || "";
 	}
 
+	// Only follow Last.fm-provided links over https (blocks javascript: and other schemes)
+	function safeUrl(url) {
+		return typeof url === "string" && url.indexOf("https://") === 0 ? url : "";
+	}
+
 	function buildHistoryItem(t) {
 		var img = getTrackImage(t, "medium");
-		var url = t.url || "#";
+		var url = safeUrl(t.url) || "#";
 		var trackName = t.name || "Unknown";
 		var artistName = (t.artist && t.artist["#text"]) || "Unknown";
 		var timeString = formatTimeAgo(t.date && t.date.uts);
@@ -140,7 +146,7 @@ const enabled = !!(username && apiKey);
 		textCol.appendChild(nameSpan);
 
 		var metaDiv = document.createElement("div");
-		metaDiv.className = "flex items-center gap-2 text-[10px] text-[#B5BAC1] mt-0.5";
+		metaDiv.className = "flex items-center gap-2 text-[11px] text-[#B5BAC1] mt-0.5";
 
 		var artistSpan = document.createElement("span");
 		artistSpan.className = "truncate";
@@ -224,8 +230,8 @@ const enabled = !!(username && apiKey);
 				if (track) track.textContent = trackData.name;
 				if (artist) artist.textContent = (trackData.artist && trackData.artist["#text"]) || "Unknown Info";
 
-				if (link && trackData.url) {
-					link.href = trackData.url;
+				if (link && safeUrl(trackData.url)) {
+					link.href = safeUrl(trackData.url);
 				} else if (link) {
 					link.removeAttribute("href");
 				}
@@ -279,11 +285,11 @@ const enabled = !!(username && apiKey);
 					if (isPlaying) {
 						statusDot.className = "h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse";
 						statusText.textContent = "PLAYING";
-						statusText.className = "text-[10px] font-bold tracking-widest text-green-500 uppercase font-mono";
+						statusText.className = "text-[11px] font-bold tracking-widest text-green-500 uppercase font-mono";
 					} else {
 						statusDot.className = "h-1.5 w-1.5 rounded-full bg-amber-500";
 						statusText.textContent = "PAUSED";
-						statusText.className = "text-[10px] font-bold tracking-widest text-amber-500 uppercase font-mono";
+						statusText.className = "text-[11px] font-bold tracking-widest text-amber-500 uppercase font-mono";
 					}
 				}
 
@@ -307,5 +313,8 @@ const enabled = !!(username && apiKey);
 
 	fetchLastFm();
 
-	setInterval(fetchLastFm, 30000);
+	// Skip polling while the tab is in the background
+	setInterval(function() {
+		if (!document.hidden) fetchLastFm();
+	}, 30000);
 </script>
