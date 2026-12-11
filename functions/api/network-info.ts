@@ -1,6 +1,6 @@
 import dcColos from "../data/DC-Colos.json";
 
-export async function onRequest(context: any) {
+export async function onRequestGet(context: any) {
 	const request = context.request;
 	const cf = request.cf || {};
 

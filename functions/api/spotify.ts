@@ -1,11 +1,11 @@
-export async function onRequest(context) {
+export async function onRequestGet(context) {
 	const env = context.env;
 	const kv = env.SPOTIFY_KV;
 
 	if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET || !env.SPOTIFY_REFRESH_TOKEN) {
-		return new Response(JSON.stringify({ error: "Missing Spotify environment variables" }), { 
-			status: 500,
-			headers: { "Content-Type": "application/json" }
+		return new Response(JSON.stringify({ error: "Service temporarily unavailable" }), {
+			status: 503,
+			headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
 		});
 	}
 
@@ -28,7 +28,10 @@ export async function onRequest(context) {
 			});
 
 			if (!res.ok) {
-				return new Response(JSON.stringify({ error: "Failed to fetch Spotify token" }), { status: res.status });
+				return new Response(JSON.stringify({ error: "Failed to fetch Spotify token" }), {
+					status: 502,
+					headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+				});
 			}
 
 			const response = await res.json();
@@ -38,8 +41,11 @@ export async function onRequest(context) {
 				await kv.put('accessToken', accessToken);
 				await kv.put('expirationTime', `${Date.now() + response.expires_in * 1000}`);
 			}
-		} catch (err) {
-			return new Response(JSON.stringify({ error: "Exception while fetching Spotify token", details: err.message }), { status: 500 });
+		} catch {
+			return new Response(JSON.stringify({ error: "Exception while fetching Spotify token" }), {
+				status: 502,
+				headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+			});
 		}
 	} else {
 		accessToken = accessTokenRaw;
@@ -87,7 +93,10 @@ export async function onRequest(context) {
         
         return new Response(JSON.stringify({ isPlaying: false }), { headers: { "Content-Type": "application/json" } });
 
-	} catch (err) {
-		return new Response(JSON.stringify({ error: "Exception while fetching Spotify track", details: err.message }), { status: 500 });
+	} catch {
+		return new Response(JSON.stringify({ error: "Exception while fetching Spotify track" }), {
+			status: 502,
+			headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+		});
 	}
 }

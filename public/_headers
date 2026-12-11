@@ -1,0 +1,15 @@
+# Cloudflare Pages headers (do not apply to Pages Functions under /api/*)
+# 'unsafe-inline' in script-src: the site ships is:inline scripts and Cloudflare injects
+# per-request inline scripts (bot detection, email obfuscation) that cannot be hashed.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://status.hiiruki.moe https://cloudflareinsights.com; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), browsing-topics=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+
+# Fingerprinted build assets never change
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable

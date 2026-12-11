@@ -31,5 +31,8 @@ Preferred-Languages: EN, ID
 # security.txt File Location
 Canonical: https://hiiruki.moe/.well-known/security.txt
 
+# Required by RFC 9116 (renew before this date)
+Expires: 2027-12-01T00:00:00.000Z
+
 security.txt - A proposed standard which allows websites to define security policies.
 [https://securitytxt.org/]

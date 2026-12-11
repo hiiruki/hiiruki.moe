@@ -47,6 +47,10 @@ function mergeWebmentions(a: WebmentionsCache, b: WebmentionsFeed): WebmentionsC
 // filter out WebmentionChildren
 export function filterWebmentions(webmentions: WebmentionsChildren[]) {
 	return webmentions.filter((webmention) => {
+		// Webmentions are third-party input: only allow http(s) links (rejects javascript: etc.)
+		const links = [webmention.url, webmention.author?.url];
+		if (links.some((url) => url && !/^https?:\/\//i.test(url))) return false;
+
 		// make sure the mention has a property so we can sort them later
 		if (!validWebmentionTypes.includes(webmention["wm-property"])) return false;
 

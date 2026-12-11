@@ -23,10 +23,12 @@ const dateTimeOptions: Intl.DateTimeFormatOptions = {
 let renderedCredit = "";
 if (data.coverImage?.credit) {
 	const processed = data.coverImage.credit.replace(/\s+on\s+/i, " / ");
-	renderedCredit = processed.replace(
-		/\[([^\]]+)\]\(([^)]+)\)/g,
-		'<a href="$2" class="cactus-link" target="_blank" rel="noopener noreferrer">$1</a>'
-	);
+	renderedCredit = processed
+		.replace(/[&<>"']/g, (c: string) => `&#${c.charCodeAt(0)};`)
+		.replace(
+			/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,
+			'<a href="$2" class="cactus-link" target="_blank" rel="noopener noreferrer">$1</a>',
+		);
 }
 ---
 

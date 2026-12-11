@@ -1,4 +1,4 @@
-export async function onRequest(context: any) {
+export async function onRequestGet(context: any) {
 	const env = context.env;
 
 	if (!env.LASTFM_USERNAME || !env.LASTFM_API_KEY) {
@@ -16,6 +16,12 @@ export async function onRequest(context: any) {
 
 	const username = (env.LASTFM_USERNAME || "").trim();
 	const apiKey = (env.LASTFM_API_KEY || "").trim();
+
+	// Edge cache keyed without query string, so polling/cache-busting can't burn the Last.fm quota
+	const cache = await caches.open("lastfm");
+	const cacheKey = new Request(new URL("/api/lastfm", context.request.url));
+	const cached = await cache.match(cacheKey);
+	if (cached) return cached;
 
 	try {
 		const params = new URLSearchParams({
@@ -50,13 +56,15 @@ export async function onRequest(context: any) {
 		}
 
 		const data = await res.json();
-		return new Response(JSON.stringify(data), {
+		const response = new Response(JSON.stringify(data), {
 			headers: {
 				"Content-Type": "application/json",
 				"Cache-Control": "public, max-age=30",
 			},
 		});
-	} catch (err) {
+		context.waitUntil(cache.put(cacheKey, response.clone()));
+		return response;
+	} catch {
 		return new Response(
 			JSON.stringify({ error: "Service temporarily unavailable" }),
 			{
