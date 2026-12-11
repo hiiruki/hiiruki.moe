@@ -212,15 +212,30 @@ import { Icon } from "astro-icon/components";
 			if (recent.length) byId("np-recent-list").replaceChildren(...recent.map(buildHistoryItem));
 		}
 
+		// Poll fast while a track is loaded in the player (play/pause shows up within ~5s),
+		// slowly when idle or on errors, and not at all while the tab is hidden.
+		var ACTIVE_MS = 5000;
+		var IDLE_MS = 30000;
+		var timer = 0;
+		var inFlight = false;
+
 		async function load() {
+			clearTimeout(timer);
+			if (inFlight) return; // the running request reschedules itself
+			inFlight = true;
+			var delay = IDLE_MS;
 			try {
-				var res = await fetch("/api/spotify");
+				var res = await fetch("/api/spotify", { cache: "no-store" });
 				if (!res.ok) throw new Error("HTTP " + res.status);
-				render(await res.json());
+				var data = await res.json();
+				render(data);
+				if (data.title && !data.playedAt) delay = ACTIVE_MS;
 			} catch (e) {
-				// Hide the widget when the API is unavailable (e.g. env vars not set).
+				// Hide the skeleton when the API is unavailable (e.g. env vars not set).
 				skeleton.classList.add("hidden");
 			}
+			inFlight = false;
+			if (!document.hidden) timer = setTimeout(load, delay);
 		}
 
 		historyBtn.addEventListener("click", function () {
@@ -230,10 +245,10 @@ import { Icon } from "astro-icon/components";
 			historyBtn.textContent = open ? "HIDE LISTENING HISTORY" : "CLICK TO OPEN LISTENING HISTORY";
 		});
 
+		document.addEventListener("visibilitychange", function () {
+			if (document.hidden) clearTimeout(timer);
+			else load(); // refresh immediately when the visitor comes back
+		});
 		load();
-		// Skip polling while the tab is in the background
-		setInterval(function () {
-			if (!document.hidden) load();
-		}, 30000);
 	})();
 </script>

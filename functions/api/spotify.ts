@@ -32,6 +32,8 @@ interface RecentlyPlayed {
 
 const PLAYER_API = "https://api.spotify.com/v1/me/player";
 const TIMEOUT_MS = 8000;
+const NOW_TTL_SEC = 5;
+const RECENT_TTL_SEC = 60;
 const IMAGE_HOST = /(^|\.)(scdn\.co|spotifycdn\.com)$/;
 const TRACK_HOST = /^open\.spotify\.com$/;
 
@@ -59,8 +61,18 @@ function safeUrl(url: unknown, host: RegExp) {
 	}
 }
 
+// What the widget renders; playedAt is null for the track currently loaded in the player.
+interface Track {
+	title: string;
+	artist: string;
+	albumImageUrl: string;
+	thumbUrl: string;
+	songUrl: string;
+	playedAt: string | null;
+}
+
 // Whitelist the fields the widget renders; everything else from Spotify is dropped.
-function toTrack(item: SpotifyTrack | null | undefined, playedAt: string | null) {
+function toTrack(item: SpotifyTrack | null | undefined, playedAt: string | null): Track | null {
 	if (item?.type !== "track") return null;
 	const images = Array.isArray(item.album?.images) ? item.album.images : [];
 	return {
@@ -105,55 +117,70 @@ async function getAccessToken(env: Env, forceRefresh: boolean) {
 	return memoryToken.value;
 }
 
-async function fetchPlayer(token: string) {
-	const get = (path: string) =>
-		fetch(`${PLAYER_API}${path}`, {
-			headers: { Authorization: `Bearer ${token}` },
-			signal: AbortSignal.timeout(TIMEOUT_MS),
-		});
-	return Promise.all([get("/currently-playing"), get("/recently-played?limit=6")]);
-}
-
 export async function onRequestGet(context: PagesContext) {
 	const { env } = context;
 	if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET || !env.SPOTIFY_REFRESH_TOKEN) {
 		return json({ error: "Service temporarily unavailable" }, 503);
 	}
 
-	// Edge cache keyed without query string, so polling/cache-busting can't burn the Spotify quota
+	// Per-request token promise: concurrent loaders share one refresh, and promises never
+	// cross requests (Workers forbids resolving another request's I/O).
+	let token: Promise<string> | undefined;
+	const spotifyGet = async (path: string) => {
+		const get = (accessToken: string) =>
+			fetch(`${PLAYER_API}${path}`, {
+				headers: { Authorization: `Bearer ${accessToken}` },
+				signal: AbortSignal.timeout(TIMEOUT_MS),
+			});
+		token ??= getAccessToken(env, false);
+		const res = await get(await token);
+		if (res.status !== 401) return res;
+		// Cached token was revoked or expired early: refresh once and retry.
+		token = getAccessToken(env, true);
+		return get(await token);
+	};
+
+	// Edge cache keyed without query string, so polling/cache-busting can't burn the Spotify quota.
+	// Play state gets a short TTL so pause/play shows up within seconds; history changes slowly.
 	const cache = await caches.open("spotify");
-	const cacheKey = new Request(new URL("/api/spotify", context.request.url));
-	const cached = await cache.match(cacheKey);
-	if (cached) return cached;
+	const cached = async <T>(name: string, ttl: number, load: () => Promise<T>): Promise<T> => {
+		const key = new Request(new URL(`/api/spotify/${name}`, context.request.url));
+		const hit = await cache.match(key);
+		if (hit) return (await hit.json()) as T;
+		const value = await load();
+		context.waitUntil(cache.put(key, json(value, 200, `public, max-age=${ttl}`)));
+		return value;
+	};
 
 	try {
-		let [nowRes, recentRes] = await fetchPlayer(await getAccessToken(env, false));
-		if (nowRes.status === 401 || recentRes.status === 401) {
-			// Cached token was revoked or expired early: refresh once and retry.
-			[nowRes, recentRes] = await fetchPlayer(await getAccessToken(env, true));
-		}
-		// currently-playing answers 204 when nothing is playing.
-		if (!recentRes.ok || (nowRes.status !== 200 && nowRes.status !== 204)) {
-			return json({ error: "Unable to fetch data" }, 502);
-		}
+		const [now, recentAll] = await Promise.all([
+			cached("now", NOW_TTL_SEC, async () => {
+				const res = await spotifyGet("/currently-playing");
+				// currently-playing answers 204 when nothing is playing.
+				if (res.status === 204) return { isPlaying: false, track: null };
+				if (!res.ok) throw new Error(`Spotify currently-playing failed: ${res.status}`);
+				const body = (await res.json()) as CurrentlyPlaying;
+				return { isPlaying: Boolean(body.is_playing), track: toTrack(body.item, null) };
+			}),
+			cached("recent", RECENT_TTL_SEC, async (): Promise<Track[]> => {
+				const res = await spotifyGet("/recently-played?limit=6");
+				if (!res.ok) throw new Error(`Spotify recently-played failed: ${res.status}`);
+				const { items = [] } = (await res.json()) as RecentlyPlayed;
+				return items
+					.map((entry) =>
+						toTrack(entry?.track, typeof entry?.played_at === "string" ? entry.played_at : null),
+					)
+					.filter((track) => track !== null);
+			}),
+		]);
 
-		const now = nowRes.status === 200 ? ((await nowRes.json()) as CurrentlyPlaying) : null;
-		const { items = [] } = (await recentRes.json()) as RecentlyPlayed;
-		const current = toTrack(now?.item, null);
-		const recent = items
-			.map((entry) =>
-				toTrack(entry?.track, typeof entry?.played_at === "string" ? entry.played_at : null),
-			)
-			.filter((track) => track !== null);
-		const track = current ?? recent.shift() ?? null;
-
-		const response = json(
-			{ isPlaying: Boolean(current && now?.is_playing), ...track, recent: recent.slice(0, 5) },
-			200,
-			"public, max-age=30",
-		);
-		context.waitUntil(cache.put(cacheKey, response.clone()));
-		return response;
+		const recent = [...recentAll];
+		const track = now.track ?? recent.shift() ?? null;
+		return json({
+			isPlaying: Boolean(now.track && now.isPlaying),
+			...track,
+			recent: recent.slice(0, 5),
+		});
 	} catch {
 		return json({ error: "Service temporarily unavailable" }, 502);
 	}
