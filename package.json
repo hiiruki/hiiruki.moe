@@ -4,7 +4,7 @@
   "version": "6.11.0",
   "private": false,
   "scripts": {
-    "postinstall": "npm rebuild sharp --force",
+    "postinstall": "pnpm rebuild sharp",
     "dev": "astro dev",
     "dev:cf": "astro build && npx wrangler pages dev dist --ip 0.0.0.0 --port 8799",
     "start": "astro dev",
